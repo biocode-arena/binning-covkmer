@@ -228,7 +228,7 @@
     {
       "id": "abundance",
       "title": "Scale absolute depth",
-      "detail": "Median-normalise depth y; scale 0.55 ln(1+y)+0.45y by MAD; one sample: ln(1+d).",
+      "detail": "Median-normalise depth y; scale 0.55 ln(1+y)+0.45y by MAD; one sample: ln(1+depth).",
       "methods": [
         "coverage_features/absolute_depth/log_mean"
       ],

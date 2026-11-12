@@ -55,7 +55,7 @@
 <text x="28" y="491.04" font-size="14" fill="#202c3a" font-weight="600">Scale absolute depth</text>
 <text x="28" y="511.32" font-size="12" fill="#56657a">Median-normalise depth y;</text>
 <text x="28" y="526.32" font-size="12" fill="#56657a">scale 0.55 ln(1+y)+0.45y by</text>
-<text x="28" y="541.32" font-size="12" fill="#56657a">MAD; one sample: ln(1+d).</text>
+<text x="28" y="541.32" font-size="12" fill="#56657a">MAD; one sample: ln(1+depth).</text>
 </g>
 <g data-stage="profile">
 <rect x="248" y="449" width="216" height="104" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>

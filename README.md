@@ -22,18 +22,12 @@ Rank 16 of 24 in the binning Software Ranking, feed of 2026-11-11.
 
 *Figure 1. How covkmer 0.1.0 works. Steps of the default run in the benchmark, summarised by an LLM from the benchmarked source, each anchored to code lines. Tags name the ontology slot. ◆ step uses a method outside the reference library (figure 2).*
 
-Covkmer reads mean depth per sample and computes canonical 4-mer frequencies for each contig.
-With several samples, depth is divided by a per-sample median and mixed as 0.55 times log1p plus 0.45 times the raw ratio.
-With one sample, it is log1p of nonnegative depth.
-Both branches are then standardized by median and MAD.
-With several samples it adds a centered log-depth profile at weight 0.7.
-Composition is reduced to 16 principal components and weighted 0.22 (0.34 for one sample).
-Anchors initially require 5 kb, or 2.5 kb if no contig reaches 12 kb; when fewer than 20 qualify, the threshold becomes the 70th percentile of contig lengths with valid depth, floored at 1 kb.
-These anchors enter a SciPy k-d tree.
-Each anchor considers up to 9 neighbouring anchors, or 5 when links exist, within distance 3, using reciprocal neighbours without BAM data, and connected components become seeds.
-A built-in BGZF parser reads the BAM files and checks mapping quality of 10 or more and that the mate maps to another contig; three or more reads fix components.
-Seeds merge only when centroids agree in both signals.
-Remaining contigs join the nearest centroid under length-dependent distance and margin gates, links recruit leftovers, and bins under 100 kb are dropped.
+- Standardize transformed mean depths by median and MAD
+- Weight 16 composition principal components by 0.22, or 0.34 for one sample
+- Seed components from neighboring anchor contigs within distance 3 in a SciPy k-d tree
+- Optionally fix components with at least three BAM reads linking contigs at mapping quality of 10 or more
+- Recruit remaining contigs to the nearest centroid under length-dependent distance and margin gates
+- Drop bins under 100 kb
 
 ## Design compared with established tools
 
