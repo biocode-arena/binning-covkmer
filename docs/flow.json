@@ -1,0 +1,1035 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "covkmer 0.1.0",
+  "category": "binning",
+  "source": {
+    "files": [
+      "binner.py",
+      "build.sh",
+      "run.sh"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-11"
+  },
+  "inputs": [
+    {
+      "id": "contigs",
+      "label": "Contigs",
+      "format": "FASTA",
+      "read": true
+    },
+    {
+      "id": "depth",
+      "label": "Depth table",
+      "format": "sample means, variances",
+      "read": true
+    },
+    {
+      "id": "bams",
+      "label": "BAM manifest",
+      "format": "BAM paths or -",
+      "read": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "bins",
+      "label": "Bin labels",
+      "format": "contig and bin TSV"
+    }
+  ],
+  "stages": [
+    {
+      "id": "composition",
+      "title": "Count canonical four-mers",
+      "detail": "Read sample means; count 136 reverse-complement classes and divide by the number of valid four-mers.",
+      "methods": [
+        "composition_features/kmer_profile/tetranucleotide"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [
+        "contigs",
+        "depth"
+      ],
+      "evidence": [
+        {
+          "file": "binner.py",
+          "lines": [
+            591,
+            591
+          ],
+          "snippet": "_, depth, _variances = read_depth(depth_path)"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            592,
+            592
+          ],
+          "snippet": "names, lengths, kmers = read_fasta_features(fasta)"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            80,
+            80
+          ],
+          "snippet": "canonical[value] = min(value, rc)"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            105,
+            105
+          ],
+          "snippet": "a[canonical[value]] += 1.0"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            107,
+            109
+          ],
+          "snippet": "q0, q1, q2 = q1, q2, q"
+        },
+        {
+          "file": "run.sh",
+          "lines": [
+            5,
+            5
+          ],
+          "snippet": "exec python3 \"$here/binner.py\" \"$@\""
+        }
+      ]
+    },
+    {
+      "id": "links",
+      "title": "Count mate links",
+      "detail": "Count cross-contig mate records passing BAM field checks.",
+      "methods": [],
+      "condition": "If BAMs supplied",
+      "drops": null,
+      "reads": [
+        "bams"
+      ],
+      "evidence": [
+        {
+          "file": "binner.py",
+          "lines": [
+            296,
+            296
+          ],
+          "snippet": "with open(manifest) as fh:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            310,
+            310
+          ],
+          "snippet": "with gzip.open(path, \"rb\") as fh:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            349,
+            349
+          ],
+          "snippet": "ref >= 0 and mate >= 0 and ref != mate"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            351,
+            351
+          ],
+          "snippet": "and (flag & 0x1) and not (flag & 0xC)"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            352,
+            352
+          ],
+          "snippet": "and not (flag & 0x900)"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            353,
+            353
+          ],
+          "snippet": "and rec[9] >= 10"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            357,
+            357
+          ],
+          "snippet": "edges[(a, b)] += 1"
+        }
+      ]
+    },
+    {
+      "id": "anchors",
+      "title": "Select long anchors",
+      "detail": "With depth: ≥5 kb (2.5 kb if max <12 kb); if <20, use 70th percentile, floor 1 kb.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "binner.py",
+          "lines": [
+            458,
+            458
+          ],
+          "snippet": "anchor_len = 5000 if np.max(lengths, initial=0) >= 12000 else 2500"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            459,
+            459
+          ],
+          "snippet": "anchors = (lengths >= anchor_len) & valid_depth"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            460,
+            460
+          ],
+          "snippet": "if anchors.sum() < 20:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            461,
+            461
+          ],
+          "snippet": "anchor_len = max(1000, int(np.percentile(lengths[valid_depth], 70)))"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            462,
+            462
+          ],
+          "snippet": "anchors = (lengths >= anchor_len) & valid_depth"
+        }
+      ]
+    },
+    {
+      "id": "abundance",
+      "title": "Scale absolute depth",
+      "detail": "Median-normalise depth y; scale 0.55 ln(1+y)+0.45y by MAD; one sample: ln(1+d).",
+      "methods": [
+        "coverage_features/absolute_depth/log_mean"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "binner.py",
+          "lines": [
+            127,
+            127
+          ],
+          "snippet": "if depth.shape[1] == 1:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            130,
+            130
+          ],
+          "snippet": "x = np.log1p(np.maximum(depth, 0.0))"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            134,
+            134
+          ],
+          "snippet": "scale[scale < 0.15] = 0.15"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            140,
+            140
+          ],
+          "snippet": "y = depth / med0"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            144,
+            144
+          ],
+          "snippet": "x = 0.55 * np.log1p(y) + 0.45 * y"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            147,
+            147
+          ],
+          "snippet": "scale = 1.4826 * mad"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            150,
+            150
+          ],
+          "snippet": "scale[scale < 0.08] = 0.08"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            463,
+            463
+          ],
+          "snippet": "dep_abs = standardize_depth(d, lengths, anchors)"
+        }
+      ]
+    },
+    {
+      "id": "profile",
+      "title": "Encode depth profiles",
+      "detail": "S samples: centre ln(1+depth) per contig; scale by 1.4826 MAD (floor 0.12).",
+      "methods": [
+        "coverage_features/relative_profile/normalised_profile"
+      ],
+      "condition": "If S>1",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "binner.py",
+          "lines": [
+            156,
+            156
+          ],
+          "snippet": "if depth.shape[1] <= 1:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            160,
+            160
+          ],
+          "snippet": "x = np.log1p(np.maximum(depth, 0.0))"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            161,
+            161
+          ],
+          "snippet": "x -= x.mean(axis=1, keepdims=True)"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            165,
+            165
+          ],
+          "snippet": "scale = 1.4826 * mad"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            166,
+            166
+          ],
+          "snippet": "scale[scale < 0.12] = 0.12"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            464,
+            464
+          ],
+          "snippet": "dep_prof = standardize_profile(d, anchors)"
+        }
+      ]
+    },
+    {
+      "id": "pca",
+      "title": "Reduce composition",
+      "detail": "Z-score four-mers over anchors; project onto 16 leading eigenvectors and scale to anchor SD.",
+      "methods": [
+        "composition_features/linear_transform/pca"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "binner.py",
+          "lines": [
+            176,
+            176
+          ],
+          "snippet": "sd[sd < 0.002] = 0.002"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            177,
+            177
+          ],
+          "snippet": "z = (kmers - mean) / sd"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            181,
+            181
+          ],
+          "snippet": "ev, vec = np.linalg.eigh(cov.astype(np.float64))"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            183,
+            183
+          ],
+          "snippet": "take = order[: min(n_pc, len(order))]"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            184,
+            184
+          ],
+          "snippet": "p = z @ vec[:, take]"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            187,
+            187
+          ],
+          "snippet": "ps[ps < 0.15] = 0.15"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            186,
+            188
+          ],
+          "snippet": "ps = p[anchors].std(axis=0) if anchors.any() else p.std(axis=0)"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            466,
+            466
+          ],
+          "snippet": "pcs = composition_pcs(kmers, anchors, 16)"
+        }
+      ]
+    },
+    {
+      "id": "distance",
+      "title": "Weight feature blocks",
+      "detail": "Use Euclidean distance: depth weight 1, profile 0.70, composition 0.22 (0.34 for one sample).",
+      "methods": [
+        "distance/heuristic_distance/weighted_feature_distance"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "binner.py",
+          "lines": [
+            465,
+            465
+          ],
+          "snippet": "dep = np.hstack([dep_abs, dep_prof * (0.70 if d.shape[1] > 1 else 0.0)])"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            469,
+            469
+          ],
+          "snippet": "comp_weight = 0.22 if d.shape[1] >= 2 else 0.34"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            470,
+            470
+          ],
+          "snippet": "feature = np.hstack([dep, pcs * comp_weight]).astype(np.float32, copy=False)"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            243,
+            243
+          ],
+          "snippet": "if float(np.linalg.norm(tree.data[ia] - tree.data[ib])) > 2.5:"
+        }
+      ]
+    },
+    {
+      "id": "hard_links",
+      "title": "Freeze linked anchor groups",
+      "detail": "Union anchors with ≥3 mate records, or distance ≤2.5 for weaker links; freeze linked groups.",
+      "methods": [
+        "auxiliary_evidence/read_pair_links/hard_link_grouping"
+      ],
+      "condition": "If links",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "binner.py",
+          "lines": [
+            234,
+            234
+          ],
+          "snippet": "for (a, b), w in links.items():"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            235,
+            245
+          ],
+          "snippet": "ia, ib = local.get(a), local.get(b)"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            243,
+            243
+          ],
+          "snippet": "if float(np.linalg.norm(tree.data[ia] - tree.data[ib])) > 2.5:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            245,
+            245
+          ],
+          "snippet": "dsu.union(ia, ib)"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            247,
+            247
+          ],
+          "snippet": "if dsu.sz[dsu.find(i)] > 1:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            248,
+            248
+          ],
+          "snippet": "hard.add(dsu.find(i))"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            267,
+            267
+          ],
+          "snippet": "if ri != rj and (ri in hard or rj in hard):"
+        }
+      ]
+    },
+    {
+      "id": "seeds",
+      "title": "Build seed groups",
+      "detail": "Use up to 5 neighbours with links, 9 without; distance ≤3; keep ≥2 anchors or ≥50 kb singletons.",
+      "methods": [
+        "graph_construction/similarity_graph/knn_graph"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "binner.py",
+          "lines": [
+            223,
+            223
+          ],
+          "snippet": "k = min(10 if not links else 6, len(idx))"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            224,
+            224
+          ],
+          "snippet": "d, nn = tree.query(tree.data, k=k, workers=WORKERS)"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            254,
+            254
+          ],
+          "snippet": "for q in range(1, k):"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            257,
+            257
+          ],
+          "snippet": "if q >= 4 and dij > first * 2.4 + 0.35:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            256,
+            260
+          ],
+          "snippet": "dij = float(d[i, q])"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            261,
+            261
+          ],
+          "snippet": "if not links and i not in nn[j, 1:k]:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            267,
+            267
+          ],
+          "snippet": "if ri != rj and (ri in hard or rj in hard):"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            269,
+            269
+          ],
+          "snippet": "dsu.union(i, j)"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            475,
+            475
+          ],
+          "snippet": "comps = [q for q in comps if len(q) >= 2 or max(lengths[i] for i in q) >= 50000]"
+        }
+      ]
+    },
+    {
+      "id": "merge_seeds",
+      "title": "Merge nearby seed groups",
+      "detail": "Try 3 neighbours: distance ≤1.15 (one sample: 1.05), depth ≤0.95; size ratio ≥0.45 needs distance <0.65.",
+      "methods": [
+        "refinement/merge/rule_threshold_merge"
+      ],
+      "condition": "If 2+ seed groups",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "binner.py",
+          "lines": [
+            483,
+            483
+          ],
+          "snippet": "w = np.sqrt(np.maximum(lengths[q].astype(np.float64), 1.0))"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            484,
+            484
+          ],
+          "snippet": "centers.append(np.average(feature[q], axis=0, weights=w))"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            490,
+            490
+          ],
+          "snippet": "if len(centers) > 1:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            492,
+            492
+          ],
+          "snippet": "dd, jj = cs.query(cs.data, k=min(4, len(centers)), workers=WORKERS)"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            494,
+            494
+          ],
+          "snippet": "merge_limit = 1.05 if d.shape[1] == 1 else 1.15"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            507,
+            507
+          ],
+          "snippet": "if ratio >= 0.45 and x >= 0.65:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            513,
+            513
+          ],
+          "snippet": "if covx <= 0.95:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            512,
+            514
+          ],
+          "snippet": "covx = float(np.linalg.norm(centers[i][: dep.shape[1]] - centers[j][: dep.shape[1]]))"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            522,
+            522
+          ],
+          "snippet": "centers.append(np.average(feature[q], axis=0))"
+        }
+      ]
+    },
+    {
+      "id": "recruit",
+      "title": "Assign by centroid distance",
+      "detail": "Radii 2.2/2.8/3.5 at ≥10/≥2.5/<2.5 kb; relative squared-distance margins 0.08/0.16 at ≥5/<5 kb.",
+      "methods": [
+        "noise_model/heuristic_size_adjustment/size_dependent_thresholds",
+        "refinement/recruitment/centroid_assignment"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "binner.py",
+          "lines": [
+            532,
+            532
+          ],
+          "snippet": "out[names[i]] = b"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            545,
+            545
+          ],
+          "snippet": "ix = np.argmin(dist, axis=1)"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            554,
+            554
+          ],
+          "snippet": "if not valid_depth[i]:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            552,
+            557
+          ],
+          "snippet": "for off, b in enumerate(ix):"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            561,
+            561
+          ],
+          "snippet": "margin = (second[off] - best[off]) / (second[off] + 1e-6)"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            562,
+            562
+          ],
+          "snippet": "gate = 2.2 if L >= 10000 else 2.8 if L >= 2500 else 3.5"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            563,
+            563
+          ],
+          "snippet": "if best[off] <= gate * gate and margin >= (0.08 if L >= 5000 else 0.16):"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            564,
+            564
+          ],
+          "snippet": "out[names[i]] = int(b)"
+        }
+      ]
+    },
+    {
+      "id": "vote",
+      "title": "Assign by mate-link vote",
+      "detail": "Use links with ≥3 records: recruit at ≥68 % support; move at ≥80 % only if the current bin has none.",
+      "methods": [
+        "refinement/recruitment/neighbour_vote"
+      ],
+      "condition": "If links",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "binner.py",
+          "lines": [
+            368,
+            374
+          ],
+          "snippet": "by_contig[a].append((b, w))"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            377,
+            377
+          ],
+          "snippet": "for _ in range(2):"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            382,
+            385
+          ],
+          "snippet": "bj = out.get(names[j])"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            394,
+            394
+          ],
+          "snippet": "if score >= 3 and score >= 0.68 * total:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            397,
+            397
+          ],
+          "snippet": "elif current_score == 0 and score >= 3 and score >= 0.80 * total:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            404,
+            404
+          ],
+          "snippet": "if not changed:"
+        }
+      ]
+    },
+    {
+      "id": "merge_bins",
+      "title": "Merge linked bins",
+      "detail": "Union bin pairs with ≥5 mate records and sqrt-length-weighted centroid distance ≤1.30 (one sample: 1.05).",
+      "methods": [
+        "refinement/merge/connectivity_merge"
+      ],
+      "condition": "If links and 2+ bins",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "binner.py",
+          "lines": [
+            411,
+            411
+          ],
+          "snippet": "if not links or len(set(out.values())) < 2:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            419,
+            419
+          ],
+          "snippet": "w = np.sqrt(np.maximum(lengths[q].astype(np.float64), 1.0))"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            420,
+            420
+          ],
+          "snippet": "centers[b] = np.average(feature[q], axis=0, weights=w)"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            430,
+            430
+          ],
+          "snippet": "limit = 1.05 if n_samples == 1 else 1.30"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            431,
+            435
+          ],
+          "snippet": "for (a, b), w in support.items():"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            434,
+            434
+          ],
+          "snippet": "if float(np.linalg.norm(centers[a] - centers[b])) <= limit:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            435,
+            435
+          ],
+          "snippet": "dsu.union(a, b)"
+        }
+      ]
+    },
+    {
+      "id": "write",
+      "title": "Filter bins and write labels",
+      "detail": "Keep bins totalling ≥100 kb; write contig and bin IDs as tab-separated rows.",
+      "methods": [],
+      "condition": null,
+      "drops": "bins below 100 kb",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "binner.py",
+          "lines": [
+            573,
+            573
+          ],
+          "snippet": "bp[b] += lengths[name_to_index[c]]"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            578,
+            578
+          ],
+          "snippet": "keep = {b for b in bp if bp[b] >= 100000}"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            579,
+            579
+          ],
+          "snippet": "return {c: b for c, b in out.items() if b in keep}"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            596,
+            596
+          ],
+          "snippet": "with open(out_path, \"w\") as fh:"
+        },
+        {
+          "file": "binner.py",
+          "lines": [
+            598,
+            598
+          ],
+          "snippet": "fh.write(f\"{c}\\tbin_{b}\\n\")"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "composition"
+    ],
+    [
+      "links",
+      "anchors"
+    ],
+    [
+      "abundance",
+      "profile"
+    ],
+    [
+      "pca"
+    ],
+    [
+      "distance"
+    ],
+    [
+      "hard_links"
+    ],
+    [
+      "seeds"
+    ],
+    [
+      "merge_seeds"
+    ],
+    [
+      "recruit"
+    ],
+    [
+      "vote"
+    ],
+    [
+      "merge_bins"
+    ],
+    [
+      "write"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 9,
+      "last_row": 9,
+      "label": "Up to 2 rounds; stop if unchanged"
+    }
+  ],
+  "bypass": []
+}

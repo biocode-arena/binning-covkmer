@@ -1,0 +1,5 @@
+{
+  "name": "covkmer",
+  "version": "0.1.0",
+  "tracks": {"assembly": ["short"]}
+}
